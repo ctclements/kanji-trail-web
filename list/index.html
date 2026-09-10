@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanji Trail — Shared List</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --accent: #b7344a;
+    --accent-dark: #93344a;
+    --bg: #faf7f8;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17111388;
+      --bg: #1c1416;
+      --card: #262024;
+      --text: #f2eeee;
+      --muted: #b9b0b2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    max-width: 480px;
+    width: 100%;
+    padding: 32px 28px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.12);
+    text-align: center;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 26px;
+    margin: 0 0 4px;
+  }
+  .count {
+    color: var(--muted);
+    font-size: 15px;
+    margin-bottom: 24px;
+  }
+  .kanji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+  .kanji-grid span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    background: var(--bg);
+    border-radius: 10px;
+    font-size: 26px;
+  }
+  .cta {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: white;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 17px;
+    margin-bottom: 12px;
+    border: none;
+    cursor: pointer;
+  }
+  .cta:active { background: var(--accent-dark); }
+  .secondary {
+    color: var(--muted);
+    font-size: 14px;
+    text-decoration: none;
+  }
+  .empty, .error {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  footer {
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="badge">Kanji Trail — My Class</div>
+    <div id="content">
+      <p class="empty">Loading list&hellip;</p>
+    </div>
+  </div>
+  <script>
+    // Mirrors KanjiTrail/State/ListShareCodec.swift exactly: a My Class list
+    // is encoded entirely in the URL fragment as "v1.<base64url(JSON)>",
+    // JSON = {"n": "<list name>", "k": "<kanji characters concatenated>"}.
+    // No server involved — this page only decodes what's already in the link.
+    function base64UrlDecode(str) {
+      let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4 !== 0) b64 += '=';
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    function render() {
+      const content = document.getElementById('content');
+      const fragment = window.location.hash.replace(/^#/, '');
+
+      if (!fragment.startsWith('v1.')) {
+        content.innerHTML = '<p class="error">This link doesn\'t contain a valid Kanji Trail list. Ask whoever sent it to share the link again from the app.</p>';
+        return;
+      }
+
+      let payload;
+      try {
+        const json = base64UrlDecode(fragment.slice(3));
+        payload = JSON.parse(json);
+      } catch (e) {
+        content.innerHTML = '<p class="error">This link couldn\'t be read. It may be incomplete or corrupted.</p>';
+        return;
+      }
+
+      const name = (payload.n || 'Untitled List');
+      const characters = Array.from(payload.k || '');
+      const deepLink = 'kanjitrail://import#' + fragment;
+
+      const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[c]);
+
+      const grid = characters.map(c => `<span>${escapeHtml(c)}</span>`).join('');
+
+      content.innerHTML = `
+        <h1>${escapeHtml(name)}</h1>
+        <p class="count">${characters.length} kanji</p>
+        <div class="kanji-grid">${grid}</div>
+        <a class="cta" href="${deepLink}">Open in Kanji Trail</a>
+        <p class="secondary">Don't have the app yet? Search "Kanji Trail" on the App Store, then tap this link again.</p>
+      `;
+    }
+
+    render();
+    window.addEventListener('hashchange', render);
+  </script>
+  <footer>Kanji Trail — kanji and vocabulary for any first-year Japanese class.</footer>
+</body>
+</html>
